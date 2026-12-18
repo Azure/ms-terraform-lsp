@@ -28,22 +28,23 @@ jobs:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
       - name: Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: go.mod
           cache: true
 
       - name: Prepare provider checkout
         id: prep
+        env:
+          REF: ${{ inputs.provider-ref }}
+          REPO: ${{ inputs.provider-repo }}
         run: |
           set -euo pipefail
-          REF='${{ github.event.inputs.provider-ref }}'
-          REPO='${{ github.event.inputs.provider-repo }}'
           # Normalize tag format: allow tags/vX.Y.Z, vX.Y.Z, or X.Y.Z
           RAW_REF="$REF"
           if [[ "$REF" == tags/* ]]; then
@@ -55,9 +56,12 @@ jobs:
           if [[ "$REF_NO_PREFIX" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             REF_NO_PREFIX="v$REF_NO_PREFIX"
           fi
-          echo "normalized-ref=$REF_NO_PREFIX" >> $GITHUB_OUTPUT
+          echo "normalized-ref=$REF_NO_PREFIX" >> "$GITHUB_OUTPUT"
           echo "Cloning $REPO at $REF_NO_PREFIX"
-          git clone --depth 1 https://github.com/$REPO _provider || { echo 'Initial clone failed, attempting full clone'; git clone https://github.com/$REPO _provider; }
+          git clone --depth 1 "https://github.com/$REPO" _provider || {
+            echo 'Initial clone failed, attempting full clone'
+            git clone "https://github.com/$REPO" _provider
+          }
           pushd _provider >/dev/null
           git fetch --tags --depth 1 || true
           if git rev-parse --verify "$REF_NO_PREFIX" >/dev/null 2>&1; then
